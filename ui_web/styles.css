@@ -18,11 +18,14 @@
   --radius-md: 12px;
   --radius-sm: 9px;
   --ease: cubic-bezier(.2, .8, .2, 1);
-  --font: "HarmonyOS Sans SC Light", "HarmonyOS Sans Light", "HarmonyOS Sans SC",
-          "HarmonyOS Sans", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font: "Google Sans", "Google Sans Text", "Product Sans", "Inter",
+          "HarmonyOS Sans SC Light", "HarmonyOS Sans Light",
+          "HarmonyOS Sans SC", "HarmonyOS Sans", "Microsoft YaHei UI",
+          system-ui, sans-serif;
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: none; }
+*::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
 
 html, body {
   width: 100%;
@@ -41,34 +44,72 @@ button, input, select { font: inherit; color: inherit; }
 button { border: 0; cursor: pointer; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------- Ambient background ---------- */
+/* ---------- Ambient background: flowing silk ---------- */
 .aurora {
   position: fixed;
   inset: 0;
   z-index: -2;
   overflow: hidden;
-  background:
-    radial-gradient(1200px 620px at 12% 0%, rgba(88, 76, 220, .38), transparent 62%),
-    radial-gradient(900px 540px at 92% 12%, rgba(36, 170, 190, .22), transparent 60%),
-    linear-gradient(150deg, var(--bg-1), var(--bg-0) 66%);
+  background: linear-gradient(135deg, #0b0d1c 0%, #131a38 46%, #080a16 100%);
 }
-.orb {
+.silk {
   position: absolute;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: .55;
-  animation: float 18s var(--ease) infinite alternate;
+  width: 155vmax;
+  height: 92vmax;
+  left: -32vmax;
+  top: -42vmax;
+  border-radius: 48% 52% 45% 55% / 52% 45% 55% 48%;
+  filter: blur(72px) saturate(155%);
+  opacity: .78;
+  will-change: transform;
+  animation: silkDrift 26s ease-in-out infinite alternate;
 }
-.orb-a { width: 420px; height: 420px; left: -80px; top: 60px; background: #6c63ff; }
-.orb-b { width: 360px; height: 360px; right: 6%; top: -120px; background: #2bb7c9; animation-delay: -6s; }
-.orb-c { width: 300px; height: 300px; right: 24%; bottom: -140px; background: #c46bff; animation-delay: -11s; }
-.grain {
-  position: absolute; inset: 0; opacity: .16;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+.silk-a {
+  background: conic-gradient(from 205deg at 42% 50%,
+    transparent 0deg, rgba(112, 92, 255, .44) 62deg,
+    rgba(77, 227, 209, .22) 128deg, transparent 196deg,
+    rgba(189, 112, 255, .30) 286deg, transparent 360deg);
 }
-@keyframes float {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(60px, 40px, 0) scale(1.12); }
+.silk-b {
+  left: -10vmax;
+  top: -55vmax;
+  opacity: .58;
+  animation-duration: 32s;
+  animation-delay: -9s;
+  background: conic-gradient(from 30deg at 58% 48%,
+    transparent 0deg, rgba(63, 187, 214, .30) 78deg,
+    rgba(126, 106, 255, .36) 158deg, transparent 230deg,
+    rgba(236, 126, 192, .20) 310deg, transparent 360deg);
+}
+.silk-c {
+  left: -52vmax;
+  top: -18vmax;
+  opacity: .46;
+  animation-duration: 38s;
+  animation-delay: -19s;
+  background: conic-gradient(from 140deg at 50% 50%,
+    transparent 0deg, rgba(167, 139, 250, .34) 90deg,
+    rgba(88, 76, 220, .30) 170deg, transparent 250deg,
+    rgba(77, 227, 209, .18) 320deg, transparent 360deg);
+}
+.silk-sheen {
+  position: absolute;
+  inset: -40%;
+  opacity: .32;
+  background: repeating-linear-gradient(118deg,
+    rgba(255,255,255,.055) 0 2px, transparent 2px 54px);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 44%, #000 0%, transparent 68%);
+  mask-image: radial-gradient(ellipse at 50% 44%, #000 0%, transparent 68%);
+  animation: silkSheen 20s linear infinite alternate;
+}
+@keyframes silkDrift {
+  0%   { transform: translate3d(-5%, -3%, 0) rotate(-9deg) scale(1.04); }
+  50%  { transform: translate3d(7%, 4%, 0) rotate(5deg) scale(1.18); }
+  100% { transform: translate3d(-2%, 6%, 0) rotate(-4deg) scale(1.08); }
+}
+@keyframes silkSheen {
+  from { transform: translate3d(-8%, 0, 0); }
+  to   { transform: translate3d(8%, 0, 0); }
 }
 
 /* ---------- Shell / titlebar ---------- */
@@ -141,16 +182,11 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   background: linear-gradient(90deg, rgba(124,116,255,.32), rgba(124,116,255,.10));
   box-shadow: inset 2px 0 0 var(--primary-2);
 }
-.sidebar-foot { margin-top: auto; padding: 0 10px; display: grid; gap: 6px; }
-.arch-chip {
-  justify-self: start; font-size: 9px; letter-spacing: .12em; color: var(--cyan);
-  padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(77,227,209,.25);
-  background: rgba(77,227,209,.07);
-}
+.sidebar-foot { margin-top: auto; padding: 0 10px; }
 .version { font-size: 11px; color: var(--text-3); }
 
 /* ---------- Content ---------- */
-.content { padding: 26px 30px 34px; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.14) transparent; }
+.content { padding: 26px 30px 34px; overflow: auto; }
 .page { display: none; animation: pageIn .34s var(--ease) both; }
 .page.active { display: block; }
 @keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -257,7 +293,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .device-empty { color: var(--text-3); font-size: 12px; padding: 10px 0; }
 
 .log-card { padding: 0; overflow: hidden; }
-.log-view { height: min(52vh, 520px); overflow: auto; padding: 18px 20px; font-size: 12px; line-height: 1.75; font-variant-numeric: tabular-nums; }
+.log-view { height: min(52vh, 520px); overflow: auto; padding: 18px 20px; font-size: 12px; line-height: 1.75; font-variant-numeric: tabular-nums; scrollbar-width: none; }
 .log-line { display: flex; gap: 12px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.025); }
 .log-time { color: var(--text-3); flex: none; }
 .log-msg { color: var(--text-2); word-break: break-all; }

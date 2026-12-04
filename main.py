@@ -30,8 +30,9 @@ def main() -> None:
 
     app = QApplication(sys.argv)
     font = QFont()
-    # 优先 HarmonyOS Sans 自带的 Light 细体，没装则回退常规体
+    # Google Sans 优先；本机未安装或字符缺失时回退到 HarmonyOS Sans Light
     font.setFamilies([
+        "Google Sans", "Google Sans Text", "Product Sans", "Inter",
         "HarmonyOS Sans SC Light", "HarmonyOS Sans Light",
         "HarmonyOS Sans SC", "HarmonyOS Sans", "Microsoft YaHei UI",
     ])
