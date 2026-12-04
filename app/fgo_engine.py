@@ -17,11 +17,9 @@ import json
 import os
 import time
 
-import win32gui
 from PySide6.QtCore import QThread, Signal
 
-from .actor import click_at, rel_to_abs
-from .capture import capture_window, get_client_rect_on_screen
+from .actor import rel_to_abs
 from .recognizer import find_template, load_template
 
 TEMPLATE_LABELS = {
@@ -60,14 +58,14 @@ class FgoEngine(QThread):
 
     def __init__(
         self,
-        hwnd: int,
+        controller,
         template_dir: str,
         threshold: float = 0.8,
         hold_seconds: float = 1.0,
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self._hwnd = hwnd
+        self._device = controller
         self._tpl_dir = template_dir
         self._threshold = threshold
         self._hold_seconds = max(0.0, hold_seconds)
@@ -146,9 +144,9 @@ class FgoEngine(QThread):
             self.finished_ok.emit(True)
 
     def _poll(self) -> None:
-        if not win32gui.IsWindow(self._hwnd):
-            raise RuntimeError("目标窗口已关闭，引擎停止")
-        img = capture_window(self._hwnd)
+        if not self._device.is_alive():
+            raise RuntimeError("目标设备已离线，引擎停止")
+        img = self._device.capture()
         if img is None:
             return
         now = time.time()
@@ -199,11 +197,12 @@ class FgoEngine(QThread):
             return True  # 刚点过、画面还没切走
         self._hold_since.pop(key, None)
 
-        wl, wt, wr, wb = get_client_rect_on_screen(self._hwnd)
+        vw, vh = self._device.size()
+        client_rect = (0, 0, vw, vh)
         action = CLICK_ACTION.get(key, "match")
         if action == "center":
-            cx, cy = (wl + wr) // 2, (wt + wb) // 2
-            pos_desc = "屏幕正中央"
+            cx, cy = vw // 2, vh // 2
+            pos_desc = "画面正中央"
         elif action == "point" and self._support_points:
             # 优先当前选中行；未录入则回退到任意已录入的行
             row_key = str(self.use_row)
@@ -216,14 +215,14 @@ class FgoEngine(QThread):
                     self.log_signal.emit(
                         f"[警告] 第 {self.use_row} 行未录入，暂用第 {row_key} 行位置"
                     )
-            cx, cy = rel_to_abs(pt[0], pt[1], (wl, wt, wr, wb))
+            cx, cy = rel_to_abs(pt[0], pt[1], client_rect)
             pos_desc = f"第 {row_key} 行助战位置"
         else:
-            cx, cy = wl + x + w // 2, wt + y + h // 2
-            pos_desc = f"识别位置 ({x + w // 2}, {y + h // 2})"
-        click_at(cx, cy)
+            cx, cy = x + w // 2, y + h // 2
+            pos_desc = f"识别位置 ({cx}, {cy})"
+        self._device.tap(cx, cy)
         self._mark(key, now)
-        msg = f"「{TEMPLATE_LABELS.get(key, key)}」已持续 {self._hold_seconds:.1f}s（得分 {score:.2f}）→ 点击{pos_desc}"
+        msg = f"「{TEMPLATE_LABELS.get(key, key)}」已持续 {self._hold_seconds:.1f}s（得分 {score:.2f}）→ 设备内点击{pos_desc}"
         self.log_signal.emit(msg)
         self.state_signal.emit(msg)
         return True

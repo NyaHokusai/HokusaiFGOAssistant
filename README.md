@@ -6,11 +6,12 @@
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-green)
-![Version](https://img.shields.io/badge/version-1.2.0-6C63FF)
+![Version](https://img.shields.io/badge/version-2.0.0-6C63FF)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 
 纯本地运行的 FGO（Fate/Grand Order）辅助工具：**战斗本体由玩家手动打**，
-每局结束后程序自动接管结算流程并进入下一把。纯屏幕截图 + 模拟点击，
+每局结束后程序自动接管结算流程并进入下一把。v2 起通过 **ADB 在模拟器内部截图与点击**，
+不控制 Windows 鼠标；界面使用 **QtWebEngine（Chromium）+ CSS 毛玻璃材质** 重做。
 不读取内存、不修改游戏数据、不发包。
 
 </div>
@@ -19,18 +20,20 @@
 
 ## 特性
 
+- **模拟器内点击**：ADB `input tap`，全程不操控宿主鼠标，可同时使用电脑
+- **多模拟器适配**：MuMu / 雷电 / 蓝叠 / 夜神 / 逍遥 / Android Studio 等，支持一键扫描 ADB 端口
+- **Chromium 界面**：QtWebEngine 渲染 HTML/CSS，毛玻璃、极光背景、现代动效
 - 内置识别模板，开箱即用，无需逐个录制
 - 「持续 n 秒」防抖机制，结算动画再花也不会误触
 - 助战 1/2/3 行分别录入，软件内一键切换（运行中也可换）
 - 没体力自动吃黄金果实补体力
-- 窗口/阈值/助战行等设置自动记忆
-- 多显示器 + DPI 缩放适配，副屏框选也精准
+- 设备 / 阈值 / 助战行 / 全局热键等设置自动记忆
 
 ## 自动化流程（每局结束后循环）
 
 ```
-战斗结束 → 识别「战斗结果」标题持续 n 秒 → 点击屏幕正中央（结算第1、2页各点一次）
-        → 识别「请点击游戏界面」持续 n 秒 → 点击屏幕正中央
+战斗结束 → 识别「战斗结果」标题持续 n 秒 → 点击设备画面中央（结算第1、2页各点一次）
+        → 识别「请点击游戏界面」持续 n 秒 → 点击设备画面中央
         → 识别「下一步」持续 n 秒 → 点击识别位置（出现几次点几次）
         → 识别「连续出击」持续 n 秒 → 点击识别位置
         → [没体力时] 弹出行动力回复 → 点击「黄金果实」→ 点击「决定」
@@ -46,7 +49,9 @@
 ## 运行环境
 
 - Windows 10/11，Python 3.10+
-- FGO 运行在安卓模拟器（MuMu / 雷电 / LDPlayer 等），横屏
+- FGO 运行在安卓模拟器（MuMu / 雷电 / 蓝叠 / 夜神 / 逍遥 / Android Studio 等），横屏
+- 模拟器需开启 ADB 调试；HFA 会自动查找 `adb.exe`，也可在设置页手动指定路径
+- v2 不控制 Windows 鼠标，所有点击均通过 ADB 在模拟器内部完成
 
 ## 安装与启动
 
@@ -60,19 +65,16 @@ python main.py
 
 ## 使用步骤
 
-> 多显示器说明：每块显示器都会出现框选遮罩，任意屏幕均可框选；框选输出
-> 物理像素坐标，125%/150% 缩放、副屏、混合 DPI 下都准确。
+1. 启动模拟器并进入 FGO，确认模拟器已开启 ADB 调试。
+2. 在 **设置 → ADB / 模拟器** 确认 `adb.exe` 路径，点「扫描常见模拟器端口」。
+3. 在「自动结算」或「友情召唤」页选择目标设备；状态栏显示在线设备数即为成功。
+4. **录入助战位置**（唯一必须手动做的）：在「助战位置」卡片点「框选」，
+   软件会显示设备当前截图，直接拖拽选区即可。可只录一行，也可以三行都录；
+   用「第 1/2/3 行」切换要点的行，**运行中也能随时切换**。
+5. 点 **开始运行**。程序开始监控设备画面，你手动打完这一把即可，结算流程全部自动。
+6. 点 **结束运行** 停止；也可以按全局热键（默认 F5 / F6）随时切换。
 
-1. 启动模拟器并进入 FGO。
-2. 在顶部「目标窗口」选择模拟器窗口（找不到点「刷新」；直接点开始也会弹窗让你选）。
-3. **录入助战位置**（唯一必须手动做的）：在「助战第1/2/3行」处分别点「框选」
-   选取整行（可只录一行，也可以三行都录）；用上方的「使用: 第1/2/3行」单选
-   切换要点哪一行，**运行中也能随时切换**。
-   其余模板已内置；黄金果实/决定两个可选模板如需自动补体力，再手动框选。
-4. 点 **▶ 开始**。程序开始监控画面，你手动打完这一把即可，结算流程全部自动。
-5. 点 **■ 结束** 停止；紧急情况下把鼠标快速甩到**屏幕左上角**（FAILSAFE）。
-
-> 窗口、阈值、持续秒数、助战行选择会自动保存在 `config.json`，下次打开自动恢复。
+> 设备、阈值、持续秒数、助战行、热键会自动保存在 `config.json`，下次打开自动恢复。
 
 ## 调参
 
@@ -88,7 +90,7 @@ python main.py
 powershell -ExecutionPolicy Bypass -File build_exe.ps1
 ```
 
-产物在 `dist\HFA.exe`（单文件，约 100MB，双击即可运行，无需装 Python）。
+产物在 `dist\HFA.exe`（单文件，v2 含 Chromium/WebEngine，体积更大，双击即可运行，无需装 Python）。
 
 **打包后还能改吗？**
 
@@ -104,13 +106,16 @@ powershell -ExecutionPolicy Bypass -File build_exe.ps1
 fgo-assistant/
 ├── main.py                  # 入口（含 DPI 感知）
 ├── requirements.txt
+├── ui_web/                  # Chromium 前端：index.html / styles.css / app.js
 ├── app/
-│   ├── capture.py           # 窗口枚举 + mss 截图
-│   ├── region_selector.py   # 全屏半透明框选
+│   ├── adb.py               # ADB 设备发现 + 设备内截图/点击/滑动
+│   ├── device_crop.py       # 应用内设备截图框选
 │   ├── recognizer.py        # OpenCV 模板匹配
-│   ├── actor.py             # pyautogui 点击
-│   ├── fgo_engine.py        # 结算流程状态监控引擎
-│   └── main_window.py       # 主界面
+│   ├── actor.py             # 比例坐标换算（无鼠标控制）
+│   ├── fgo_engine.py        # 结算流程状态机
+│   ├── friend_engine.py     # 友情召唤状态机
+│   ├── hotkeys.py           # Windows 全局热键
+│   └── main_window.py       # QtWebEngine 宿主 + QWebChannel 后端
 └── assets/templates/        # 录制的模板图 + meta.json（助战点击位置）
 ```
 

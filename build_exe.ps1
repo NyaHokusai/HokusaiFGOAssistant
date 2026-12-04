@@ -18,7 +18,10 @@ if (Test-Path "assets\icon.ico") { $iconArg = @("--icon", "assets\icon.ico") }
 & $py -m PyInstaller --noconfirm --clean --onefile --noconsole `
     --name "HFA" `
     @iconArg `
+    --add-data "ui_web;ui_web" `
     --hidden-import win32timezone `
+    --hidden-import PySide6.QtWebEngineCore `
+    --hidden-import PySide6.QtWebChannel `
     main.py
 
 if ($LASTEXITCODE -eq 0) {

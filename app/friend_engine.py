@@ -18,11 +18,9 @@ import json
 import os
 import time
 
-import win32gui
 from PySide6.QtCore import QThread, Signal
 
-from .actor import click_at, rel_to_abs
-from .capture import capture_window, get_client_rect_on_screen
+from .actor import rel_to_abs
 from .recognizer import find_template, load_template
 
 FRIEND_LABELS = {
@@ -55,13 +53,13 @@ class FriendEngine(QThread):
 
     def __init__(
         self,
-        hwnd: int,
+        controller,
         template_dir: str,
         threshold: float = 0.8,
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self._hwnd = hwnd
+        self._device = controller
         self._tpl_dir = template_dir
         self._threshold = threshold
         self._stop = False
@@ -132,9 +130,9 @@ class FriendEngine(QThread):
             self.finished_ok.emit(True)
 
     def _poll(self) -> None:
-        if not win32gui.IsWindow(self._hwnd):
-            raise RuntimeError("目标窗口已关闭，引擎停止")
-        img = capture_window(self._hwnd)
+        if not self._device.is_alive():
+            raise RuntimeError("目标设备已离线，引擎停止")
+        img = self._device.capture()
         if img is None:
             return
         now = time.time()
@@ -172,7 +170,8 @@ class FriendEngine(QThread):
         self._hold_since.pop("friend_summon", None)
         if now - self._last_click < CLICK_GAP:
             return
-        wl, wt, wr, wb = get_client_rect_on_screen(self._hwnd)
+        vw, vh = self._device.size()
+        client_rect = (0, 0, vw, vh)
         # 点击目标：优先「召唤 x100」模板识别位置；没有模板再用录入的点击位置
         x100_tpl = self._templates.get("friend_x100")
         x100_hit = (
@@ -181,19 +180,18 @@ class FriendEngine(QThread):
         )
         if x100_hit is not None:
             x, y, w, h, score = x100_hit
-            cx, cy = wl + x + w // 2, wt + y + h // 2
+            cx, cy = x + w // 2, y + h // 2
             pos = f"「召唤 x100」识别位置（得分 {score:.2f}）"
         elif self._x100_point is not None:
-            cx, cy = rel_to_abs(
-                self._x100_point[0], self._x100_point[1], (wl, wt, wr, wb))
+            cx, cy = rel_to_abs(self._x100_point[0], self._x100_point[1], client_rect)
             pos = "录入的召唤位置"
         else:
             self.log_signal.emit("[警告] 找不到「召唤 x100」按钮且未录入位置，本轮跳过")
             return
-        click_at(cx, cy)
+        self._device.tap(cx, cy)
         self._last_click = now
         self._state = S_WAIT_CONFIRM
-        msg = f"识别到「友情点召唤」→ 已点{pos}，等待「决定」弹窗…"
+        msg = f"识别到「友情点召唤」→ 设备内点击{pos}，等待「决定」弹窗…"
         self.log_signal.emit(msg)
         self.state_signal.emit(msg)
 
@@ -212,14 +210,13 @@ class FriendEngine(QThread):
         if now - self._last_click < CLICK_GAP:
             return
         x, y, w, h, score = hit
-        wl, wt, wr, wb = get_client_rect_on_screen(self._hwnd)
-        click_at(wl + x + w // 2, wt + y + h // 2)
+        self._device.tap(x + w // 2, y + h // 2)
         self._last_click = now
         # 无论首抽还是「继续召唤」后的决定，后面都有召唤动画，一律进跳动画阶段
         self._state = S_SKIP
         self._skip_t0 = now + SKIP_DELAY
         self._last_center = 0.0
-        msg = f"「决定」已点（得分 {score:.2f}）→ 0.5 秒后连点屏幕中央跳过动画…"
+        msg = f"「决定」已点（得分 {score:.2f}）→ 0.5 秒后设备内连点画面中央跳过动画…"
         self.log_signal.emit(msg)
         self.state_signal.emit(msg)
 
@@ -233,12 +230,11 @@ class FriendEngine(QThread):
                 if now - since >= HOLD and now - self._last_click >= CLICK_GAP:
                     self._hold_since.pop("friend_continue", None)
                     x, y, w, h, score = hit
-                    wl, wt, wr, wb = get_client_rect_on_screen(self._hwnd)
-                    click_at(wl + x + w // 2, wt + y + h // 2)
+                    self._device.tap(x + w // 2, y + h // 2)
                     self._last_click = now
                     self._state = S_WAIT_CONFIRM
                     msg = (f"识别到「继续进行100次召唤」（得分 {score:.2f}）"
-                           "→ 已点击，等待「决定」弹窗…")
+                           "→ 已设备内点击，等待「决定」弹窗…")
                     self.log_signal.emit(msg)
                     self.state_signal.emit(msg)
                 return
@@ -264,6 +260,6 @@ class FriendEngine(QThread):
             return
         if now - self._last_center < SKIP_INTERVAL:
             return
-        wl, wt, wr, wb = get_client_rect_on_screen(self._hwnd)
-        click_at((wl + wr) // 2, (wt + wb) // 2)
+        vw, vh = self._device.size()
+        self._device.tap(vw // 2, vh // 2)
         self._last_center = now
