@@ -88,6 +88,12 @@ class StateMachine:
     def state_name(self) -> str:
         return self._current
 
+    def expected_keys(self) -> set[str]:
+        """当前状态下可能触发的场景集合（合法转移 + 全局中断），用于约束感知搜索范围。"""
+        keys = {tr.scene for tr in self.current.transitions}
+        keys.update(tr.scene for tr in self._interrupts)
+        return keys
+
     def consume_events(self) -> list[MachineEvent]:
         events = list(self._events)
         self._events.clear()

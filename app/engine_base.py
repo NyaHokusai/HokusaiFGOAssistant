@@ -81,9 +81,13 @@ class PerceptionEngine(QThread):
         if self._detector is None:
             return
         regions = self._detector.meta_regions()
-        if not regions:
+        scales = self._detector.meta_scales()
+        if not regions and not scales:
             return
-        meta["regions"] = regions
+        if regions:
+            meta["regions"] = regions
+        if scales:
+            meta["scales"] = scales
         path = os.path.join(self._tpl_dir, "meta.json")
         try:
             with open(path, "w", encoding="utf-8") as f:
@@ -151,7 +155,7 @@ class PerceptionEngine(QThread):
         img = self._device.capture()
         if img is None:
             return
-        hits = self._detector.analyze(img)
+        hits = self._detector.analyze(img, self._machine.expected_keys())
         ev = self._machine.step(hits)
         if ev is None:
             return

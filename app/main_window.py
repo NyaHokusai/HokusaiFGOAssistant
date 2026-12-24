@@ -15,7 +15,7 @@ import time
 from ctypes import byref, c_int
 
 import cv2
-from PySide6.QtCore import QObject, QPoint, QUrl, Qt, Signal, Slot
+from PySide6.QtCore import QObject, QPoint, QThread, QTimer, QUrl, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QCursor
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEngineSettings
@@ -71,6 +71,22 @@ DEFAULT_CONFIG = {
 }
 
 
+class DeviceScanWorker(QThread):
+    """后台扫描 ADB 设备，避免阻塞 GUI 线程导致启动慢与界面无响应。"""
+
+    scanned = Signal(object)
+
+    def __init__(self, adb_path: str, parent=None) -> None:
+        super().__init__(parent)
+        self._adb_path = adb_path
+
+    def run(self) -> None:
+        try:
+            self.scanned.emit(scan_emulators(self._adb_path))
+        except Exception:
+            self.scanned.emit([])
+
+
 class AppBridge(QObject):
     """暴露给 Chromium 前端的 Python 接口。"""
 
@@ -94,9 +110,7 @@ class AppBridge(QObject):
 
     @Slot(result=int)
     def scanDevices(self) -> int:  # noqa: N802
-        count = self._w.scan_devices()
-        self.toast.emit(f"扫描完成，发现 {count} 台在线设备")
-        return count
+        return self._w.scan_devices()
 
     @Slot(str, str, result=bool)
     def setSelected(self, kind: str, serial: str) -> bool:  # noqa: N802
@@ -178,6 +192,8 @@ class MainWindow(QMainWindow):
         self._logs: list[str] = []
         self._drag_origin: QPoint | None = None
         self._hotkeys = HotkeyManager(self._on_hotkey)
+        self._scan_worker: DeviceScanWorker | None = None
+        self._scan_retries = 0
 
         self._bridge = AppBridge(self)
         channel = QWebChannel(self)
@@ -196,8 +212,9 @@ class MainWindow(QMainWindow):
 
         self._center_on_screen()
         self._register_hotkeys()
-        self.refresh_devices()
         self.log(f"[系统] HFA v{__version__} 已启动：Chromium UI + 分层感知/状态机 + ADB 设备内点击")
+        # 后台扫描设备，启动不阻塞 GUI 线程；延迟 5 秒错开 onefile 解压高峰
+        self._start_scan_async(notify=False, delay_ms=5000)
 
     # ---------- 窗口 ----------
     def _center_on_screen(self) -> None:
@@ -320,24 +337,52 @@ class MainWindow(QMainWindow):
         return True
 
     # ---------- ADB 设备 ----------
-    def refresh_devices(self) -> int:
-        adb = find_adb(self._cfg.get("adb_path"))
-        self._devices = list_devices(adb) if adb else []
+    def _sync_selected_devices(self) -> None:
         online = {d.serial for d in self._devices}
+        first = self._devices[0].serial if self._devices else ""
         for kind in ("auto", "friend"):
-            if self._cfg.get(f"device_{kind}") not in online:
-                self._cfg[f"device_{kind}"] = ""
+            key = f"device_{kind}"
+            if self._cfg.get(key) not in online:
+                self._cfg[key] = first
+        self._save_config()
+
+    def _start_scan_async(self, notify: bool = True, delay_ms: int = 0) -> None:
+        """后台启动一次设备扫描；已有扫描在跑时不重复启动。
+
+        delay_ms 用于启动后错开 PyInstaller onefile 解压高峰，避免 adb 子进程超时。
+        """
+        if delay_ms > 0:
+            QTimer.singleShot(delay_ms, lambda: self._start_scan_async(notify=notify))
+            return
+        if self._scan_worker is not None and self._scan_worker.isRunning():
+            return
+        self._scan_notify = notify
+        worker = DeviceScanWorker(self._cfg.get("adb_path"), self)
+        worker.scanned.connect(self._on_scan_done)
+        self._scan_worker = worker
+        worker.start()
+
+    def _on_scan_done(self, devices: list) -> None:
+        self._scan_worker = None
+        # 扫描到 0 设备时自动补扫一次（应对 exe 启动期 adb 子进程偶发超时），
+        # 补扫期间不清空 config.json 中已保存的选中设备
+        if not devices and self._scan_retries < 2:
+            self._scan_retries += 1
+            self._start_scan_async(notify=False, delay_ms=3000)
+            return
+        self._scan_retries = 0
+        self._devices = devices
+        self._sync_selected_devices()
         self._bridge.stateChanged.emit()
+        if getattr(self, "_scan_notify", False):
+            self._bridge.toast.emit(f"扫描完成，发现 {len(devices)} 台在线设备")
+
+    def refresh_devices(self) -> int:
+        self._start_scan_async(notify=False)
         return len(self._devices)
 
     def scan_devices(self) -> int:
-        self._devices = scan_emulators(self._cfg.get("adb_path"))
-        online = {d.serial for d in self._devices}
-        for kind in ("auto", "friend"):
-            if self._cfg.get(f"device_{kind}") not in online:
-                self._cfg[f"device_{kind}"] = ""
-        self._save_config()
-        self._bridge.stateChanged.emit()
+        self._start_scan_async(notify=True)
         return len(self._devices)
 
     def _controller(self, kind: str) -> AdbController | None:
@@ -519,6 +564,9 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802
         self._save_config()
         self._hotkeys.unregister_all()
+        if self._scan_worker is not None and self._scan_worker.isRunning():
+            self._scan_worker.terminate()
+            self._scan_worker.wait(1000)
         for engine in list(self._engines.values()):
             if engine is not None:
                 engine.stop()

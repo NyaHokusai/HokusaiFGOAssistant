@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-green)
-![Version](https://img.shields.io/badge/version-3.0.0-6C63FF)
+![Version](https://img.shields.io/badge/version-3.1.0-6C63FF)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 
 纯本地运行的 FGO（Fate/Grand Order）辅助工具：**战斗本体由玩家手动打**，
@@ -24,10 +24,12 @@ v3 起将识别与控制重构为 **分层感知 + 结构化状态机**，不再
 - **模拟器内点击**：ADB `input tap`，全程不操控宿主鼠标，可同时使用电脑
 - **多模拟器适配**：MuMu / 雷电 / 蓝叠 / 夜神 / 逍遥 / Android Studio 等，支持一键扫描 ADB 端口
 - **Chromium 界面**：QtWebEngine 渲染 HTML/CSS，毛玻璃、极光背景、现代动效
-- **分层感知（v3）**：语义区域约束 + 模板/颜色结构特征/可选文字线索 + 多帧共识迟滞，
-  命中后自校准 ROI 并记忆，比满屏匹配更准更快、抗动画抖动
-- **结构化状态机（v3）**：每个阶段只响应登记过的事件，全局中断与流程声明分离，
-  杜绝无关画面误触；流程集中在 `app/scenes.py`，易扩展
+- **分层感知（v3）**：语义区域约束 + 模板/颜色结构特征 + 多帧共识迟滞，
+  命中后自校准缩放与 ROI 并记忆（带全局缩放先验），比满屏匹配更准更快、抗动画抖动
+- **OCR 文字判阶段（v3.1）**：RapidOCR 按锚点条带识别「战斗结果」「下一步」「助战选择」等
+  中文关键词，模板失配时兜底并给出点击位置；文字抗缩放/抗背景，只在需要时启用
+- **结构化状态机（v3）**：每个阶段只响应登记过的事件，按当前状态约束感知搜索范围，
+  全局中断与流程声明分离，杜绝无关画面误触；流程集中在 `app/scenes.py`，易扩展
 - 内置识别模板，开箱即用，无需逐个录制
 - 「持续 n 秒」防抖折算为共识帧数，结算动画再花也不会误触
 - 助战 1/2/3 行分别录入，软件内一键切换（运行中也可换）

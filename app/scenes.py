@@ -14,26 +14,36 @@
 """
 from __future__ import annotations
 
-from .perception import CENTER_REGION, LOWER_REGION, UPPER_REGION, SceneSpec
+from .perception import (
+    CENTER_REGION, LOWER_REGION, OCR_BOTTOM, OCR_CENTER, OCR_TOP,
+    UPPER_REGION, SceneSpec,
+)
 from .state_machine import State, Transition
 
 # ---------- 自动结算流程 ----------
 
 AUTO_SPECS: dict[str, SceneSpec] = {
     "confirm": SceneSpec("confirm", "决定", CENTER_REGION, "tap_match",
-                         ocr_text="决定", confirm_frames=3, release_frames=4),
+                         ocr_text="决定", ocr_region=OCR_CENTER,
+                         confirm_frames=3, release_frames=4),
     "apple": SceneSpec("apple", "黄金果实", CENTER_REGION, "tap_match",
+                       ocr_text="黄金果实", ocr_region=OCR_CENTER,
                        confirm_frames=3, release_frames=4),
     "battle_result": SceneSpec("battle_result", "战斗结果", UPPER_REGION, "tap_center",
-                               ocr_text="战斗结果", confirm_frames=3, release_frames=4),
+                               ocr_text="战斗结果|获得战利品|战利品", ocr_region=OCR_TOP,
+                               confirm_frames=3, release_frames=4),
     "tap_start": SceneSpec("tap_start", "请点击游戏界面", CENTER_REGION, "tap_center",
+                           ocr_text="请点击游戏界面|点击游戏界面", ocr_region=OCR_CENTER,
                            confirm_frames=3, release_frames=4),
     "next": SceneSpec("next", "下一步", LOWER_REGION, "tap_match",
-                      ocr_text="下一步", confirm_frames=3, release_frames=4),
+                      ocr_text="下一步", ocr_region=OCR_BOTTOM,
+                      confirm_frames=3, release_frames=4),
     "attack": SceneSpec("attack", "连续出击", LOWER_REGION, "tap_match",
-                        ocr_text="连续出击", confirm_frames=3, release_frames=4),
+                        ocr_text="连续出击", ocr_region=OCR_BOTTOM,
+                        confirm_frames=3, release_frames=4),
     "support_title": SceneSpec("support_title", "助战选择", UPPER_REGION, "tap_support",
-                               ocr_text="助战", confirm_frames=3, release_frames=4),
+                               ocr_text="助战选择", ocr_region=OCR_TOP,
+                               confirm_frames=3, release_frames=4),
 }
 
 AUTO_INITIAL = "monitor"
@@ -58,6 +68,8 @@ AUTO_STATES: list[State] = [
                        note="「下一步」→ 点击识别位置"),
             Transition("attack", "tap_match", "support", cooldown=1.5,
                        note="「连续出击」→ 点击识别位置"),
+            Transition("support_title", "tap_support", "monitor", cooldown=2.0,
+                       note="「助战选择」→ 点击录入的助战位置"),
         ],
     ),
     State(
@@ -77,6 +89,8 @@ AUTO_STATES: list[State] = [
                        note="「下一步」→ 点击识别位置"),
             Transition("attack", "tap_match", "support", cooldown=1.5,
                        note="「连续出击」→ 点击识别位置"),
+            Transition("support_title", "tap_support", "monitor", cooldown=2.0,
+                       note="「助战选择」→ 点击录入的助战位置"),
         ],
     ),
     State(
@@ -100,13 +114,16 @@ AUTO_STATES: list[State] = [
 
 FRIEND_SPECS: dict[str, SceneSpec] = {
     "friend_summon": SceneSpec("friend_summon", "友情点召唤", CENTER_REGION, "none",
+                               ocr_text="友情点召唤|友情召唤", ocr_region=OCR_CENTER,
                                confirm_frames=2, release_frames=3),
     "friend_x100": SceneSpec("friend_x100", "召唤 x100", CENTER_REGION, "tap_x100",
                              confirm_frames=2, release_frames=3),
     "friend_confirm": SceneSpec("friend_confirm", "决定", CENTER_REGION, "tap_match",
-                                ocr_text="决定", confirm_frames=2, release_frames=3),
+                                ocr_text="决定", ocr_region=OCR_CENTER,
+                                confirm_frames=2, release_frames=3),
     "friend_continue": SceneSpec("friend_continue", "继续进行100次召唤", CENTER_REGION,
-                                 "tap_match", confirm_frames=2, release_frames=3),
+                                 "tap_match", ocr_text="继续进行|100次召唤",
+                                 ocr_region=OCR_CENTER, confirm_frames=2, release_frames=3),
     "friend_stop": SceneSpec("friend_stop", "停止素材", CENTER_REGION, "stop",
                              confirm_frames=2, release_frames=3),
 }
