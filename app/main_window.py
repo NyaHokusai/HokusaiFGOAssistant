@@ -1,9 +1,9 @@
-"""HFA v2 主窗口：QtWebEngine（Chromium）承载 HTML/CSS/JS 界面。
+"""HFA v3 主窗口：QtWebEngine（Chromium）承载 HTML/CSS/JS 界面。
 
-架构变化：
+架构：
 - UI 层：Chromium + CSS backdrop-filter / 动效 / 现代组件，通过 QWebChannel 与 Python 通信
 - 操作层：ADB 设备内 screencap / input tap，不控制宿主鼠标
-- 引擎层：保留原有模板识别状态机，只替换截图和点击后端
+- 引擎层：分层感知（perception）+ 结构化状态机（state_machine）+ 声明式流程（scenes）
 """
 from __future__ import annotations
 
@@ -197,7 +197,7 @@ class MainWindow(QMainWindow):
         self._center_on_screen()
         self._register_hotkeys()
         self.refresh_devices()
-        self.log("[系统] HFA v2 已启动：Chromium UI + ADB 设备内点击架构")
+        self.log(f"[系统] HFA v{__version__} 已启动：Chromium UI + 分层感知/状态机 + ADB 设备内点击")
 
     # ---------- 窗口 ----------
     def _center_on_screen(self) -> None:

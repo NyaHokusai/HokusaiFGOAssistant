@@ -6,12 +6,13 @@
 
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-green)
-![Version](https://img.shields.io/badge/version-2.1.0-6C63FF)
+![Version](https://img.shields.io/badge/version-3.0.0-6C63FF)
 ![License](https://img.shields.io/badge/license-MIT-orange)
 
 纯本地运行的 FGO（Fate/Grand Order）辅助工具：**战斗本体由玩家手动打**，
 每局结束后程序自动接管结算流程并进入下一把。v2 起通过 **ADB 在模拟器内部截图与点击**，
 不控制 Windows 鼠标；界面使用 **QtWebEngine（Chromium）+ CSS 毛玻璃材质** 重做。
+v3 起将识别与控制重构为 **分层感知 + 结构化状态机**，不再是满屏模板匹配。
 不读取内存、不修改游戏数据、不发包。
 
 </div>
@@ -23,8 +24,12 @@
 - **模拟器内点击**：ADB `input tap`，全程不操控宿主鼠标，可同时使用电脑
 - **多模拟器适配**：MuMu / 雷电 / 蓝叠 / 夜神 / 逍遥 / Android Studio 等，支持一键扫描 ADB 端口
 - **Chromium 界面**：QtWebEngine 渲染 HTML/CSS，毛玻璃、极光背景、现代动效
+- **分层感知（v3）**：语义区域约束 + 模板/颜色结构特征/可选文字线索 + 多帧共识迟滞，
+  命中后自校准 ROI 并记忆，比满屏匹配更准更快、抗动画抖动
+- **结构化状态机（v3）**：每个阶段只响应登记过的事件，全局中断与流程声明分离，
+  杜绝无关画面误触；流程集中在 `app/scenes.py`，易扩展
 - 内置识别模板，开箱即用，无需逐个录制
-- 「持续 n 秒」防抖机制，结算动画再花也不会误触
+- 「持续 n 秒」防抖折算为共识帧数，结算动画再花也不会误触
 - 助战 1/2/3 行分别录入，软件内一键切换（运行中也可换）
 - 没体力自动吃黄金果实补体力
 - 设备 / 阈值 / 助战行 / 全局热键等设置自动记忆
@@ -90,7 +95,7 @@ python main.py
 powershell -ExecutionPolicy Bypass -File build_exe.ps1
 ```
 
-产物在 `dist\HFA.exe`（单文件，v2 含 Chromium/WebEngine，体积更大，双击即可运行，无需装 Python）。
+产物在 `dist\HFA.exe`（单文件，v2 起含 Chromium/WebEngine，体积更大，双击即可运行，无需装 Python）。
 
 **打包后还能改吗？**
 
@@ -110,13 +115,17 @@ fgo-assistant/
 ├── app/
 │   ├── adb.py               # ADB 设备发现 + 设备内截图/点击/滑动
 │   ├── device_crop.py       # 应用内设备截图框选
-│   ├── recognizer.py        # OpenCV 模板匹配
+│   ├── perception.py        # 分层感知：ROI 自校准 + 模板/颜色/可选OCR + 多帧共识
+│   ├── state_machine.py     # 结构化有限状态机（合法转移 / 中断 / 周期动作）
+│   ├── scenes.py            # 场景与流程声明（结算 / 友情召唤）
+│   ├── engine_base.py       # 引擎公共基座：采集→感知→决策→执行
+│   ├── recognizer.py        # 底层 OpenCV 模板匹配（供框选等复用）
 │   ├── actor.py             # 比例坐标换算（无鼠标控制）
-│   ├── fgo_engine.py        # 结算流程状态机
-│   ├── friend_engine.py     # 友情召唤状态机
+│   ├── fgo_engine.py        # 结算引擎（装配 scenes 与 engine_base）
+│   ├── friend_engine.py     # 友情召唤引擎（装配 scenes 与 engine_base）
 │   ├── hotkeys.py           # Windows 全局热键
 │   └── main_window.py       # QtWebEngine 宿主 + QWebChannel 后端
-└── assets/templates/        # 录制的模板图 + meta.json（助战点击位置）
+└── assets/templates/        # 录制的模板图 + meta.json（助战位置 / region 自校准）
 ```
 
 ## 免责声明
