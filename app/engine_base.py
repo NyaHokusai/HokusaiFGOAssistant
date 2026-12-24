@@ -202,7 +202,7 @@ class PerceptionEngine(QThread):
             hit = hits.get(scene)
             if hit is None:
                 return None
-            return hit.center, f"识别位置 ({hit.center[0]}, {hit.center[1]})"
+            return hit.center[0], hit.center[1], f"识别位置 ({hit.center[0]}, {hit.center[1]})"
 
         if action == "tap_support":
             if not self._support_points:
@@ -223,7 +223,7 @@ class PerceptionEngine(QThread):
         if action == "tap_x100":
             x100 = hits.get("friend_x100")
             if x100 is not None and x100.template_score >= self._threshold:
-                return x100.center, (
+                return x100.center[0], x100.center[1], (
                     f"「召唤 x100」识别位置（得分 {x100.template_score:.2f}）"
                 )
             if self._x100_point is not None:
